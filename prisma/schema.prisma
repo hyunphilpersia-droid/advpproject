@@ -1,0 +1,127 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum UserRole {
+  ADOPTER
+  SHELTER_ADMIN
+  SYSTEM_ADMIN
+}
+
+enum PetSpecies {
+  DOG
+  CAT
+  OTHER
+}
+
+enum PetSex {
+  MALE
+  FEMALE
+  UNKNOWN
+}
+
+enum PetSize {
+  SMALL
+  MEDIUM
+  LARGE
+}
+
+enum PetStatus {
+  AVAILABLE
+  ON_HOLD
+  ADOPTED
+  ARCHIVED
+}
+
+enum AdoptionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  WITHDRAWN
+}
+
+enum AppointmentStatus {
+  SCHEDULED
+  CANCELLED
+  COMPLETED
+}
+
+model User {
+  id              String        @id @default(cuid()) @db.VarChar(30)
+  name            String        @db.VarChar(120)
+  email           String        @unique @db.VarChar(191)
+  passwordHash    String        @db.VarChar(255)
+  role            UserRole      @default(ADOPTER)
+  pets            Pet[]         @relation("ShelterPets")
+  adoptions       Adoption[]
+  reviewedAdoptions Adoption[]  @relation("ReviewedAdoptions")
+  appointments    Appointment[]
+  createdAt       DateTime      @default(now()) @db.DateTime(3)
+  updatedAt       DateTime      @updatedAt @db.DateTime(3)
+
+  @@index([role])
+}
+
+model Pet {
+  id              String        @id @default(cuid()) @db.VarChar(30)
+  name            String        @db.VarChar(100)
+  species         PetSpecies
+  breed           String        @db.VarChar(120)
+  ageMonths       Int
+  sex             PetSex        @default(UNKNOWN)
+  size            PetSize       @default(MEDIUM)
+  description     String        @db.Text
+  imageUrl        String?       @db.VarChar(2048)
+  status          PetStatus     @default(AVAILABLE)
+  shelterId       String        @db.VarChar(30)
+  shelter         User          @relation("ShelterPets", fields: [shelterId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  adoptions       Adoption[]
+  appointments    Appointment[]
+  createdAt       DateTime      @default(now()) @db.DateTime(3)
+  updatedAt       DateTime      @updatedAt @db.DateTime(3)
+
+  @@index([status, species])
+  @@index([shelterId, status])
+}
+
+model Adoption {
+  id              String         @id @default(cuid()) @db.VarChar(30)
+  userId          String         @db.VarChar(30)
+  user            User           @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  petId           String         @db.VarChar(30)
+  pet             Pet            @relation(fields: [petId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  status          AdoptionStatus @default(PENDING)
+  message         String?        @db.Text
+  reviewedById    String?        @db.VarChar(30)
+  reviewedBy      User?          @relation("ReviewedAdoptions", fields: [reviewedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  reviewedAt      DateTime?      @db.DateTime(3)
+  createdAt       DateTime       @default(now()) @db.DateTime(3)
+  updatedAt       DateTime       @updatedAt @db.DateTime(3)
+
+  @@unique([userId, petId])
+  @@index([petId, status])
+  @@index([userId, status])
+}
+
+model Appointment {
+  id              String            @id @default(cuid()) @db.VarChar(30)
+  userId          String            @db.VarChar(30)
+  user            User              @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  petId           String            @db.VarChar(30)
+  pet             Pet               @relation(fields: [petId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  vetName         String            @db.VarChar(120)
+  startsAt        DateTime          @db.DateTime(3)
+  reason          String            @db.VarChar(500)
+  status          AppointmentStatus @default(SCHEDULED)
+  createdAt       DateTime          @default(now()) @db.DateTime(3)
+  updatedAt       DateTime          @updatedAt @db.DateTime(3)
+
+  @@index([userId, startsAt])
+  @@index([petId, startsAt])
+  @@index([status, startsAt])
+}

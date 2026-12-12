@@ -1,0 +1,31 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function participant(conversationId) {
+      return request.auth != null && request.auth.uid in
+        firestore.get(/databases/(default)/documents/conversations/$(conversationId)).data.participantIds;
+    }
+
+    function allowedMedia(file) {
+      return file.size > 0 && (
+        (file.contentType.matches('image/(jpeg|png|webp|gif)') && file.size <= 5 * 1024 * 1024)
+        || (file.contentType.matches('video/(mp4|webm)') && file.size <= 25 * 1024 * 1024)
+      );
+    }
+
+    function sentAttachment(conversationId, senderId, messageId) {
+      let message = firestore.get(/databases/(default)/documents/conversations/$(conversationId)/messages/$(messageId)).data;
+      return message.senderId == senderId && message.attachment in ['photo', 'video'];
+    }
+
+    match /chat-media/{conversationId}/{senderId}/{messageId} {
+      allow get: if participant(conversationId) && allowedMedia(resource)
+        && sentAttachment(conversationId, senderId, messageId);
+      allow create: if participant(conversationId) && request.auth.uid == senderId && allowedMedia(request.resource);
+      allow delete: if participant(conversationId) && request.auth.uid == senderId
+        && !firestore.exists(/databases/(default)/documents/conversations/$(conversationId)/messages/$(messageId));
+    }
+  }
+}
+
