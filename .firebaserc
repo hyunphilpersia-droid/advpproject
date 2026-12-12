@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "default": "demo-pawconnect",
+    "production": "pawconnect-ed58c"
+  }
+}
